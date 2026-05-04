@@ -1,6 +1,13 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc, gte } from "drizzle-orm";
-import { db, ideasTable, studioOutputsTable, userTenantRolesTable, tenantsTable } from "@workspace/db";
+import {
+  db,
+  ideasTable,
+  studioOutputsTable,
+  userTenantRolesTable,
+  tenantsTable,
+  syncLogsTable,
+} from "@workspace/db";
 import { getAuth } from "@clerk/express";
 import {
   GetDashboardSummaryQueryParams,
@@ -35,6 +42,16 @@ const checkTenantAccess = async (userId: string, tenantId: number): Promise<bool
   return roles.length > 0;
 };
 
+function computeSyncHealth(lastLog: any | null, isConfigured: boolean): string {
+  if (!isConfigured) return "red";
+  if (!lastLog) return "yellow";
+  if (lastLog.status === "failed") return "red";
+  const age = Date.now() - new Date(lastLog.completedAt || lastLog.startedAt).getTime();
+  if (age > 60 * 60 * 1000) return "red";
+  if (age > 20 * 60 * 1000 || lastLog.conflictCount > 0) return "yellow";
+  return "green";
+}
+
 router.get("/dashboard/summary", requireAuth, async (req: any, res): Promise<void> => {
   const params = GetDashboardSummaryQueryParams.safeParse(req.query);
   if (!params.success) {
@@ -52,7 +69,7 @@ router.get("/dashboard/summary", requireAuth, async (req: any, res): Promise<voi
   const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const oneMonthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  const [allIdeas, pendingOutputs, publishedOutputs, tenant] = await Promise.all([
+  const [allIdeas, pendingOutputs, publishedOutputs, tenant, lastSyncLog] = await Promise.all([
     db.select().from(ideasTable).where(eq(ideasTable.tenantId, tenantId)),
     db.select().from(studioOutputsTable).where(
       and(eq(studioOutputsTable.tenantId, tenantId), eq(studioOutputsTable.status, "pending_review"))
@@ -65,6 +82,17 @@ router.get("/dashboard/summary", requireAuth, async (req: any, res): Promise<voi
       )
     ),
     db.select().from(tenantsTable).where(eq(tenantsTable.id, tenantId)),
+    db
+      .select()
+      .from(syncLogsTable)
+      .where(
+        and(
+          eq(syncLogsTable.tenantId, tenantId),
+          eq(syncLogsTable.direction, "pull")
+        )
+      )
+      .orderBy(desc(syncLogsTable.startedAt))
+      .limit(1),
   ]);
 
   const ideasThisWeek = allIdeas.filter(
@@ -87,6 +115,9 @@ router.get("/dashboard/summary", requireAuth, async (req: any, res): Promise<voi
     ? activeStudiosStr.split(",").filter(Boolean).length
     : 0;
 
+  const isNotionConfigured = !!(tenant[0]?.notionBrainDbId && tenant[0]?.notionApiKeyRef);
+  const syncHealth = computeSyncHealth(lastSyncLog[0] ?? null, isNotionConfigured);
+
   res.json(
     GetDashboardSummaryResponse.parse({
       totalIdeas: allIdeas.length,
@@ -95,6 +126,9 @@ router.get("/dashboard/summary", requireAuth, async (req: any, res): Promise<voi
       publishedThisMonth: publishedOutputs.length,
       activeStudios,
       topIntents,
+      syncHealth,
+      lastSyncAt: lastSyncLog[0]?.completedAt?.toISOString() ?? null,
+      syncErrors: lastSyncLog[0]?.errorsCount ?? 0,
     })
   );
 });
@@ -115,7 +149,7 @@ router.get("/dashboard/recent-activity", requireAuth, async (req: any, res): Pro
   const limit = params.data.limit ?? 20;
   const tenantId = params.data.tenantId;
 
-  const [recentIdeas, recentOutputs, tenantRow] = await Promise.all([
+  const [recentIdeas, recentOutputs, recentSyncs, tenantRow] = await Promise.all([
     db
       .select()
       .from(ideasTable)
@@ -128,6 +162,12 @@ router.get("/dashboard/recent-activity", requireAuth, async (req: any, res): Pro
       .where(eq(studioOutputsTable.tenantId, tenantId))
       .orderBy(desc(studioOutputsTable.createdAt))
       .limit(limit),
+    db
+      .select()
+      .from(syncLogsTable)
+      .where(eq(syncLogsTable.tenantId, tenantId))
+      .orderBy(desc(syncLogsTable.startedAt))
+      .limit(5),
     db.select().from(tenantsTable).where(eq(tenantsTable.id, tenantId)),
   ]);
 
@@ -149,7 +189,15 @@ router.get("/dashboard/recent-activity", requireAuth, async (req: any, res): Pro
     createdAt: output.createdAt.toISOString(),
   }));
 
-  const combined = [...ideaActivities, ...outputActivities]
+  const syncActivities = recentSyncs.map((log) => ({
+    id: `sync-${log.id}`,
+    type: `notion_sync_${log.direction}`,
+    description: `Notion ${log.direction} sync ${log.status} — ${log.recordsProcessed} records${log.errorsCount > 0 ? `, ${log.errorsCount} errors` : ""}`,
+    tenantSlug,
+    createdAt: log.startedAt.toISOString(),
+  }));
+
+  const combined = [...ideaActivities, ...outputActivities, ...syncActivities]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, limit);
 

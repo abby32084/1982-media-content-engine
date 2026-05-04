@@ -111,7 +111,10 @@ router.post("/studio-outputs", requireAuth, async (req: any, res): Promise<void>
     return;
   }
 
-  const [output] = await db.insert(studioOutputsTable).values(body.data).returning();
+  const [output] = await db.insert(studioOutputsTable).values({
+    ...body.data,
+    scheduledAt: body.data.scheduledAt ? new Date(body.data.scheduledAt) : undefined,
+  }).returning();
   res.status(201).json(GetStudioOutputResponse.parse(output));
 });
 
@@ -172,7 +175,13 @@ router.patch("/studio-outputs/:id", requireAuth, async (req: any, res): Promise<
 
   const [output] = await db
     .update(studioOutputsTable)
-    .set({ ...body.data, updatedAt: new Date() })
+    .set({
+      ...body.data,
+      scheduledAt: body.data.scheduledAt ? new Date(body.data.scheduledAt) : undefined,
+      publishedAt: body.data.publishedAt ? new Date(body.data.publishedAt) : undefined,
+      approvedAt: body.data.approvedAt ? new Date(body.data.approvedAt) : undefined,
+      updatedAt: new Date(),
+    })
     .where(eq(studioOutputsTable.id, params.data.id))
     .returning();
 

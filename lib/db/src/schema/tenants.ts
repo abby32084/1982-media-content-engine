@@ -14,6 +14,7 @@ export const tenantsTable = pgTable("tenants", {
   slackBotTokenRef: text("slack_bot_token_ref"),
   igMirrorConfig: text("ig_mirror_config"),
   claudeProjectLink: text("claude_project_link"),
+  notionBrainDbId: text("notion_brain_db_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

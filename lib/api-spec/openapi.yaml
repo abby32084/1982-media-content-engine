@@ -26,6 +26,8 @@ tags:
     description: Subscription management
   - name: dashboard
     description: Dashboard summaries
+  - name: sync
+    description: Notion sync operations
 
 paths:
   /healthz:
@@ -147,6 +149,27 @@ paths:
           required: false
           schema:
             type: string
+        - name: audienceLane
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sourceType
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [newest, oldest, priority]
       responses:
         "200":
           description: List of ideas
@@ -504,6 +527,95 @@ paths:
               schema:
                 $ref: "#/components/schemas/DashboardSummary"
 
+  /sync/trigger:
+    post:
+      operationId: triggerSync
+      tags: [sync]
+      summary: Manually trigger a Notion sync for a tenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TriggerSyncBody"
+      responses:
+        "200":
+          description: Sync triggered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TriggerSyncResponse"
+
+  /sync/status:
+    get:
+      operationId: getSyncStatus
+      tags: [sync]
+      summary: Get current sync status and last sync info for a tenant
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Sync status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncStatus"
+
+  /sync/logs:
+    get:
+      operationId: listSyncLogs
+      tags: [sync]
+      summary: List recent sync logs for a tenant
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Sync logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SyncLog"
+
+  /sync/logs/{id}:
+    get:
+      operationId: getSyncLog
+      tags: [sync]
+      summary: Get a specific sync log by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Sync log detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncLog"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /dashboard/recent-activity:
     get:
       operationId: getRecentActivity
@@ -579,6 +691,8 @@ components:
           type: ["string", "null"]
         claudeProjectLink:
           type: ["string", "null"]
+        notionBrainDbId:
+          type: ["string", "null"]
         createdAt:
           type: string
         updatedAt:
@@ -610,6 +724,8 @@ components:
         igMirrorConfig:
           type: string
         claudeProjectLink:
+          type: string
+        notionBrainDbId:
           type: string
 
     UserTenantRole:
@@ -1001,6 +1117,106 @@ components:
         - createdAt
         - updatedAt
 
+    SyncLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        tenantId:
+          type: integer
+        direction:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+        recordsProcessed:
+          type: integer
+        errorsCount:
+          type: integer
+        conflictCount:
+          type: integer
+        errorDetails:
+          type: ["string", "null"]
+        conflictDetails:
+          type: ["string", "null"]
+        startedAt:
+          type: string
+        completedAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - tenantId
+        - direction
+        - source
+        - status
+        - recordsProcessed
+        - errorsCount
+        - conflictCount
+        - startedAt
+        - createdAt
+
+    SyncStatus:
+      type: object
+      properties:
+        tenantId:
+          type: integer
+        isConfigured:
+          type: boolean
+        lastSyncAt:
+          type: ["string", "null"]
+        lastSyncStatus:
+          type: ["string", "null"]
+        lastSyncDirection:
+          type: ["string", "null"]
+        lastSyncErrors:
+          type: integer
+        lastSyncConflicts:
+          type: integer
+        syncHealth:
+          type: string
+          description: "green | yellow | red"
+      required:
+        - tenantId
+        - isConfigured
+        - lastSyncErrors
+        - lastSyncConflicts
+        - syncHealth
+
+    TriggerSyncBody:
+      type: object
+      properties:
+        tenantId:
+          type: integer
+        direction:
+          type: string
+          enum: [pull, push]
+      required:
+        - tenantId
+        - direction
+
+    TriggerSyncResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        recordsProcessed:
+          type: integer
+        errorsCount:
+          type: integer
+        conflictCount:
+          type: integer
+        message:
+          type: string
+      required:
+        - success
+        - recordsProcessed
+        - errorsCount
+        - conflictCount
+        - message
+
     DashboardSummary:
       type: object
       properties:
@@ -1026,6 +1242,12 @@ components:
             required:
               - intent
               - count
+        syncHealth:
+          type: string
+        lastSyncAt:
+          type: ["string", "null"]
+        syncErrors:
+          type: integer
       required:
         - totalIdeas
         - ideasThisWeek
@@ -1033,6 +1255,8 @@ components:
         - publishedThisMonth
         - activeStudios
         - topIntents
+        - syncHealth
+        - syncErrors
 
     ActivityItem:
       type: object

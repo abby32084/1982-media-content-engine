@@ -32,6 +32,7 @@ export const ListTenantsResponseItem = zod.object({
   slackBotTokenRef: zod.string().nullish(),
   igMirrorConfig: zod.string().nullish(),
   claudeProjectLink: zod.string().nullish(),
+  notionBrainDbId: zod.string().nullish(),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -56,6 +57,7 @@ export const GetTenantResponse = zod.object({
   slackBotTokenRef: zod.string().nullish(),
   igMirrorConfig: zod.string().nullish(),
   claudeProjectLink: zod.string().nullish(),
+  notionBrainDbId: zod.string().nullish(),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -77,6 +79,7 @@ export const UpdateTenantBody = zod.object({
   slackBotTokenRef: zod.string().optional(),
   igMirrorConfig: zod.string().optional(),
   claudeProjectLink: zod.string().optional(),
+  notionBrainDbId: zod.string().optional(),
 });
 
 export const UpdateTenantResponse = zod.object({
@@ -91,6 +94,7 @@ export const UpdateTenantResponse = zod.object({
   slackBotTokenRef: zod.string().nullish(),
   igMirrorConfig: zod.string().nullish(),
   claudeProjectLink: zod.string().nullish(),
+  notionBrainDbId: zod.string().nullish(),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -118,6 +122,10 @@ export const ListIdeasQueryParams = zod.object({
   tenantId: zod.coerce.number(),
   status: zod.coerce.string().optional(),
   intent: zod.coerce.string().optional(),
+  audienceLane: zod.coerce.string().optional(),
+  sourceType: zod.coerce.string().optional(),
+  search: zod.coerce.string().optional(),
+  sort: zod.enum(["newest", "oldest", "priority"]).optional(),
 });
 
 export const ListIdeasResponseItem = zod.object({
@@ -497,6 +505,91 @@ export const GetDashboardSummaryResponse = zod.object({
       count: zod.number(),
     }),
   ),
+  syncHealth: zod.string(),
+  lastSyncAt: zod.string().nullish(),
+  syncErrors: zod.number(),
+});
+
+/**
+ * @summary Manually trigger a Notion sync for a tenant
+ */
+export const TriggerSyncBody = zod.object({
+  tenantId: zod.number(),
+  direction: zod.enum(["pull", "push"]),
+});
+
+export const TriggerSyncResponse = zod.object({
+  success: zod.boolean(),
+  recordsProcessed: zod.number(),
+  errorsCount: zod.number(),
+  conflictCount: zod.number(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Get current sync status and last sync info for a tenant
+ */
+export const GetSyncStatusQueryParams = zod.object({
+  tenantId: zod.coerce.number(),
+});
+
+export const GetSyncStatusResponse = zod.object({
+  tenantId: zod.number(),
+  isConfigured: zod.boolean(),
+  lastSyncAt: zod.string().nullish(),
+  lastSyncStatus: zod.string().nullish(),
+  lastSyncDirection: zod.string().nullish(),
+  lastSyncErrors: zod.number(),
+  lastSyncConflicts: zod.number(),
+  syncHealth: zod.string().describe("green | yellow | red"),
+});
+
+/**
+ * @summary List recent sync logs for a tenant
+ */
+export const ListSyncLogsQueryParams = zod.object({
+  tenantId: zod.coerce.number(),
+  limit: zod.coerce.number().optional(),
+});
+
+export const ListSyncLogsResponseItem = zod.object({
+  id: zod.number(),
+  tenantId: zod.number(),
+  direction: zod.string(),
+  source: zod.string(),
+  status: zod.string(),
+  recordsProcessed: zod.number(),
+  errorsCount: zod.number(),
+  conflictCount: zod.number(),
+  errorDetails: zod.string().nullish(),
+  conflictDetails: zod.string().nullish(),
+  startedAt: zod.string(),
+  completedAt: zod.string().nullish(),
+  createdAt: zod.string(),
+});
+export const ListSyncLogsResponse = zod.array(ListSyncLogsResponseItem);
+
+/**
+ * @summary Get a specific sync log by ID
+ */
+export const GetSyncLogParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetSyncLogResponse = zod.object({
+  id: zod.number(),
+  tenantId: zod.number(),
+  direction: zod.string(),
+  source: zod.string(),
+  status: zod.string(),
+  recordsProcessed: zod.number(),
+  errorsCount: zod.number(),
+  conflictCount: zod.number(),
+  errorDetails: zod.string().nullish(),
+  conflictDetails: zod.string().nullish(),
+  startedAt: zod.string(),
+  completedAt: zod.string().nullish(),
+  createdAt: zod.string(),
 });
 
 /**

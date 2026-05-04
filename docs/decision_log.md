@@ -36,10 +36,10 @@
 **Rationale**: Contract-first architecture ensures type safety end-to-end (frontend hooks → server validation).
 **Impact**: After any API change, must run `pnpm --filter @workspace/api-spec run codegen` to regenerate.
 
-### D007: Notion client foundation only (no sync layer)
-**Decision**: Built `artifacts/api-server/src/lib/notion.ts` with `getNotionClient(tenantId)` factory. No sync logic.
-**Rationale**: Phase 0 spec — foundation only. Sync layer is Phase 1.
-**Impact**: Notion integration won't work until NOTION_API_KEY env vars are set and sync logic is built.
+### D007: Notion client foundation (Phase 0) + full sync layer (Phase 1)
+**Decision**: Phase 0 built `artifacts/api-server/src/lib/notion.ts` with `getNotionClient(tenantId)` factory. Phase 1 added `services/notionSync.ts` with full pull/push + cron scheduling.
+**Rationale**: Staged build — foundation in Phase 0 confirmed credential routing pattern; sync logic added cleanly in Phase 1 on top of it.
+**Impact**: Notion integration is live when `NOTION_API_KEY_*` env vars are set and `notionBrainDbId` is configured in Settings.
 
 ### D008: Seeded with 6 sample ideas, 2 tenants, 2 subscriptions
 **Decision**: Seeded real-looking data for both tenants at build time.
@@ -53,12 +53,31 @@
 
 ---
 
-## Phase 0 Items NOT Built (intentional)
+## Phase 1 Decisions
 
-- Notion sync layer (Phase 1)
-- Studio runners / Studio-specific logic (Phase 1–3)
-- Slack alert routing (Phase 1+)
+### D010: Notion client v5 — `dataSources.query` instead of `databases.query`
+**Decision**: `@notionhq/client` v5 renamed `databases.query` → `dataSources.query` with `data_source_id` instead of `database_id`. Used `isFullPageOrDataSource` instead of `isFullPage`.
+**Rationale**: v5 was already installed; downgrading would introduce version drift across the monorepo.
+**Impact**: The sync service is v5-only. If downgrading to v4, revert to `databases.query` + `isFullPage`.
+
+### D011: Cron inside Express process (not GitHub Actions / external)
+**Decision**: node-cron fires inside the Express server process, not via GitHub Actions or an external cron service.
+**Rationale**: Replit doesn't expose GitHub Actions; external cron services add complexity. The Express process is long-running and restarts automatically on Replit.
+**Impact**: Sync stops if the server restarts. Acceptable for Phase 1; Phase 2+ can migrate to a dedicated worker.
+
+### D012: Last-write-wins conflict resolution in sync pull
+**Decision**: When both DB and Notion have been updated since last sync, Notion wins (its data overwrites DB).
+**Rationale**: Notion is the source of truth for ideation. The dashboard is an operator view; direct DB edits are the exception.
+**Impact**: Dashboard edits made offline since last sync may be overwritten on next pull. Tracked via `conflict_count` in sync_logs.
+
+---
+
+## Items NOT Built Yet (Phase 2+)
+
+- Studio runners / Studio-specific logic (Phase 2–3)
+- Slack alert routing (Phase 2+)
 - Distribution integrations (Phase 3+)
 - Performance data automation (Phase 3+)
-- IG mirror automation (Phase 1)
+- IG mirror automation (Phase 2+)
 - Stripe integration (Phase 4+)
+- Incremental Notion sync (cursor-based, Phase 2+)

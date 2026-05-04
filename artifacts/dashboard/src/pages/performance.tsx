@@ -172,12 +172,12 @@ export default function Performance() {
                 </div>
                 
                 <div className="flex flex-wrap gap-6 pt-4 border-t border-border">
-                  {record.impressions !== null && <Metric icon={Eye} label="Impressions" value={record.impressions} />}
-                  {record.engagements !== null && <Metric icon={ThumbsUp} label="Engagements" value={record.engagements} />}
-                  {record.clicks !== null && <Metric icon={MousePointerClick} label="Clicks" value={record.clicks} />}
-                  {record.saves !== null && <Metric icon={Bookmark} label="Saves" value={record.saves} />}
-                  {record.shares !== null && <Metric icon={Share2} label="Shares" value={record.shares} />}
-                  {record.comments !== null && <Metric icon={MessageSquare} label="Comments" value={record.comments} />}
+                  {record.impressions != null && <Metric icon={Eye} label="Impressions" value={record.impressions} />}
+                  {record.engagements != null && <Metric icon={ThumbsUp} label="Engagements" value={record.engagements} />}
+                  {record.clicks != null && <Metric icon={MousePointerClick} label="Clicks" value={record.clicks} />}
+                  {record.saves != null && <Metric icon={Bookmark} label="Saves" value={record.saves} />}
+                  {record.shares != null && <Metric icon={Share2} label="Shares" value={record.shares} />}
+                  {record.comments != null && <Metric icon={MessageSquare} label="Comments" value={record.comments} />}
                 </div>
               </CardContent>
             </Card>

@@ -75,7 +75,10 @@ router.post("/performance-records", requireAuth, async (req: any, res): Promise<
     return;
   }
 
-  const [record] = await db.insert(performanceRecordsTable).values(body.data).returning();
+  const [record] = await db.insert(performanceRecordsTable).values({
+    ...body.data,
+    publishedAt: body.data.publishedAt ? new Date(body.data.publishedAt) : undefined,
+  }).returning();
   res.status(201).json(ListPerformanceRecordsResponseItem.parse(record));
 });
 

@@ -5,3 +5,4 @@ export * from "./studioOutputs";
 export * from "./performanceRecords";
 export * from "./mirrorEvents";
 export * from "./subscriptions";
+export * from "./syncLogs";

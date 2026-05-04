@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc, gte, sql } from "drizzle-orm";
+import { eq, and, desc, asc, gte, ilike, or } from "drizzle-orm";
 import { db, ideasTable, userTenantRolesTable } from "@workspace/db";
 import { getAuth } from "@clerk/express";
 import {
@@ -15,6 +15,7 @@ import {
   GetIdeasSummaryQueryParams,
   GetIdeasSummaryResponse,
 } from "@workspace/api-zod";
+import { pushIdeaToNotion } from "../services/notionSync";
 
 const router: IRouter = Router();
 
@@ -98,19 +99,46 @@ router.get("/ideas", requireAuth, async (req: any, res): Promise<void> => {
     return;
   }
 
-  const conditions = [eq(ideasTable.tenantId, params.data.tenantId)];
+  const conditions: any[] = [eq(ideasTable.tenantId, params.data.tenantId)];
   if (params.data.status) {
     conditions.push(eq(ideasTable.status, params.data.status));
   }
   if (params.data.intent) {
     conditions.push(eq(ideasTable.intent, params.data.intent));
   }
+  if ((params.data as any).audienceLane) {
+    conditions.push(eq(ideasTable.audienceLane, (params.data as any).audienceLane));
+  }
+  if ((params.data as any).sourceType) {
+    conditions.push(eq(ideasTable.sourceType, (params.data as any).sourceType));
+  }
 
-  const ideas = await db
+  // Sorting
+  const sortParam = (params.data as any).sort;
+  const orderBy =
+    sortParam === "oldest"
+      ? asc(ideasTable.createdAt)
+      : sortParam === "priority"
+      ? asc(ideasTable.priority)
+      : desc(ideasTable.createdAt);
+
+  let ideas = await db
     .select()
     .from(ideasTable)
     .where(and(...conditions))
-    .orderBy(desc(ideasTable.createdAt));
+    .orderBy(orderBy);
+
+  // Search filter (in-memory for now — covers title + rawCapture)
+  const search = (params.data as any).search as string | undefined;
+  if (search && search.trim()) {
+    const q = search.toLowerCase();
+    ideas = ideas.filter(
+      (i) =>
+        i.title.toLowerCase().includes(q) ||
+        (i.rawCapture ?? "").toLowerCase().includes(q) ||
+        (i.notes ?? "").toLowerCase().includes(q)
+    );
+  }
 
   res.json(ListIdeasResponse.parse(ideas));
 });
@@ -192,6 +220,16 @@ router.patch("/ideas/:id", requireAuth, async (req: any, res): Promise<void> => 
     .set({ ...body.data, updatedAt: new Date() })
     .where(eq(ideasTable.id, params.data.id))
     .returning();
+
+  // Push to Notion if status or notes changed and this idea is Notion-linked
+  const statusChanged = body.data.status && body.data.status !== existing.status;
+  const notesChanged = body.data.notes !== undefined && body.data.notes !== existing.notes;
+  if ((statusChanged || notesChanged) && idea.notionPageId) {
+    // Fire and forget — don't block response
+    pushIdeaToNotion(idea.id, "status_change").catch((err) => {
+      console.error("Failed to push idea to Notion:", err);
+    });
+  }
 
   res.json(UpdateIdeaResponse.parse(idea));
 });

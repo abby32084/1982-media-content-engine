@@ -1,0 +1,253 @@
+# Phase 1 — Replit Agent Build Prompt
+
+**Project:** 1982 Media Content Engine
+**Phase:** 1 — Replit dashboard scaffold + tenant data layer
+**Estimated time:** ~15-20 hours of Abby's time across Weeks 3-6
+**Reference docs:** PRD.md v2.1 + PRD v2.2 amendment (both in repo)
+**Prerequisite:** Phase 0 acceptance criteria all met (verified before starting Phase 1)
+
+---
+
+## How to use this prompt
+
+Drop the section between the `---` markers below directly into Replit Agent. Same pattern as Phase 0: Agent reads, asks clarifying questions, gets green light, builds, stops at acceptance criteria, delivers a `PHASE_1_COMPLETE.md` report.
+
+Key difference from Phase 0: Phase 1 has more moving parts (Notion sync layer is the big one) and more places where Agent might want to make architectural decisions. The prompt is more prescriptive about how things should be built to keep Agent on the rails.
+
+Phase 1 is foundational for Phase 2 (Studios go live), so accuracy matters more than velocity here.
+
+---
+
+## THE PROMPT (paste this into Replit Agent)
+
+---
+
+PROJECT: 1982 Media Content Engine
+
+You are building Phase 1 of a multi-tenant content operations platform. Phase 0 is complete — repo scaffolded, Supabase database with v2.1 schema seeded, auth working, dashboard shell deployed, tenant switcher functional, Settings view operational. Read `docs/PHASE_0_COMPLETE.md` for the full Phase 0 outcome before starting.
+
+Reference docs in repo:
+- `PRD.md` (v2.1 — canonical architecture reference)
+- `PRD_v2_2_amendment.md` (Claude Design integration changes — read this for Studio context but it doesn't materially affect Phase 1 work)
+- `docs/decision_log.md`
+- `docs/data_model.md`
+
+PHASE: 1 — Replit dashboard scaffold + tenant data layer
+
+CONTEXT:
+Phase 0 built the chrome (auth, navigation, tenant switching, Settings). Phase 1 populates the dashboard with real data and builds the sync layer that keeps Notion (source-of-truth Brain) and Supabase (operational data) coordinated. This phase explicitly does NOT build Studios — that's Phase 2. Phase 1's job is making the dashboard show real data and the data flow between Notion and Supabase work cleanly.
+
+YOUR TASKS FOR PHASE 1:
+
+**1. Notion ↔ Supabase sync layer (THE BIGGEST PIECE)**
+
+Build a bidirectional sync between each tenant's Notion Brain database and the Supabase `Idea` table.
+
+*Sync direction A: Notion → Supabase (pull):*
+- Runs on a schedule (every 15 minutes via GitHub Actions or equivalent cron)
+- Per tenant, queries Notion API for ideas in that tenant's Brain database
+- Maps Notion properties to Supabase `Idea` schema (full mapping in `docs/data_model.md` Section 5.3)
+- Inserts new records, updates changed records (use `updated_at` to detect changes)
+- Logs sync activity to a `SyncLog` table (create this table — fields: tenant_id, direction, source, records_processed, errors, started_at, completed_at)
+
+*Sync direction B: Supabase → Notion (push):*
+- Triggered when Idea status changes in dashboard (e.g., user moves idea from "idea" → "approved" → "in_production")
+- Updates the corresponding Notion record with the new status
+- Updates `linked_studio_output` and `linked_performance` relations when those records exist
+- Triggered via dashboard action (server action in Next.js), not on schedule
+
+*Conflict handling:*
+- If a record changes in both Notion and Supabase between syncs, last-write-wins based on `updated_at` timestamp
+- Log conflicts to `SyncLog` with `conflict_resolution` notes
+- Surface conflict count in dashboard health indicator
+
+*Tenant credential routing:*
+- Use the tenant-aware Notion client factory built in Phase 0 (`lib/notion.ts` `getNotionClient(tenantId)`)
+- Each tenant's Notion API key loaded from environment variables per Phase 0 setup
+
+**2. Idea Backlog view (real data, real filtering)**
+
+Build out the `/dashboard/ideas` route with:
+
+*Layout:*
+- Filter bar at top: tenant filter (or "All tenants"), source filter, intent filter (Abby Personal only), status filter, audience lane filter, format hints multi-select filter
+- Search bar (full-text search on title and summary)
+- Sort options: most recent, oldest, confidence score (high to low), status
+- Card-based layout showing: title, summary preview (first 150 chars), source badge, status badge, intent badge (if applicable), confidence score, audience lane, abby_notes preview if exists
+- Click card to expand to full detail view (overlay or side panel)
+
+*Detail view per idea:*
+- All fields editable in-place
+- "Promote to Studio" button (placeholder for now — Phase 2 wires this to actual Studios)
+- Status change dropdown (idea → approved → in_production → scheduled → posted → reviewed → archived)
+- Notion sync indicator (last synced timestamp)
+- Link to Notion record (open in new tab)
+
+*Pagination:* infinite scroll or page-based (your call, just be consistent across views).
+
+**3. Calendar view (scaffold + scheduled posts placeholder)**
+
+Build out the `/dashboard/calendar` route:
+
+*Layout:*
+- Month view default, week view toggle, day view toggle
+- Tenant filter at top (or "All tenants")
+- Channel filter (Stan, Kit, ManyChat, Pinterest, Instagram, LinkedIn, Newsletter, IG_LinkedIn_Mirror)
+- Each scheduled item shows as a colored block with: tenant indicator, channel icon, title, scheduled time
+- Click item to view detail (StudioOutput record)
+
+*Data source:*
+- Pull StudioOutput records with `status: scheduled` from Supabase
+- Phase 1 will have zero scheduled records initially (Studios don't exist yet) — that's expected
+- Build the view assuming records exist; populate with seed data for visual verification (clearly marked as test data)
+
+*Empty state:* friendly empty state explaining "Scheduled content will appear here once Studios go live in Phase 2."
+
+**4. Approval Queue view (scaffold + placeholder)**
+
+Build out the `/dashboard/approvals` route:
+
+*Layout:*
+- List view of StudioOutput records with `status: in_review`
+- Each item shows: tenant, studio_type, idea title, created_at, primary_asset_url (if exists), preview embed where format permits (PDFs render inline if possible)
+- Action buttons per item: Approve, Edit, Reject, View Full
+- Filter by tenant, studio_type
+- Empty state: "Items awaiting approval will appear here."
+
+*Data source:* StudioOutput table where status = 'in_review' for tenants the user has access to.
+
+*Phase 1 scope note:* The actual approval flow (Slack notification routing, status update propagation) is Phase 4b work via Engine Agent rescope. Phase 1 just builds the view with manual Approve/Edit/Reject buttons that update Supabase status — Slack integration comes later.
+
+**5. Performance view (scaffold + placeholder)**
+
+Build out the `/dashboard/performance` route as a scaffold:
+
+*Layout:*
+- Tenant tabs (Abby Personal, Radicl, All)
+- Time range selector (Last 7 days, Last 30 days, Last 90 days, Custom)
+- Placeholder cards for: Revenue by source, Top performing posts (1d/7d/30d), Compounders (still earning at 30d), Affiliate performance, Newsletter performance, IG mirror activity (Radicl)
+- Each card shows "Coming soon — Phase 5" or similar placeholder
+
+*Phase 1 scope note:* Real performance data ingestion is Phase 5 work (Sunday digest infrastructure). Phase 1 builds the layout so the views exist; data populates in Phase 5.
+
+**6. Dashboard home view (real data summary)**
+
+Build out the `/dashboard` route as a real summary:
+
+*Cards showing:*
+- Total ideas in backlog per tenant (with breakdown by status)
+- Last sync time and any sync errors (link to SyncLog detail if errors)
+- Items awaiting approval count
+- Scheduled posts in next 7 days count
+- Recent activity feed (last 10 events: idea added, status changed, approval submitted)
+
+*Quick actions:*
+- "Add idea" button (manual idea entry form)
+- "Run Notion sync now" button (manual trigger of sync)
+- "View sync log" link
+
+**7. Manual idea entry**
+
+Build a "Add idea" form accessible from dashboard home and idea backlog:
+
+*Fields per Idea schema (PRD Section 5.3):*
+- Tenant selector (auto-fills based on current tenant context)
+- Title (required)
+- Summary (required)
+- Source: defaults to "manual"
+- Audience lane (per-tenant configurable)
+- Intent (Abby Personal LinkedIn-bound only, optional)
+- Intent tags (multi-select)
+- Format hints (multi-select)
+- Visual direction (text)
+- Confidence score (slider 0-10)
+- Status (defaults to "idea")
+- Abby notes (text)
+
+On submit: writes to Supabase, then pushes to Notion via sync layer.
+
+**8. Sync error handling and observability**
+
+- Failed syncs log to SyncLog with full error details
+- Dashboard health indicator shows sync status (green = recent successful sync, yellow = sync delayed, red = sync failing)
+- Dashboard shows last 24 hours of sync activity in a small panel on the home page
+- Slack alert integration (placeholder for Phase 4b — for now, log errors prominently in dashboard)
+
+**9. Documentation updates**
+
+- Create `docs/sync_architecture.md` documenting how Notion ↔ Supabase sync works (for Abby's reference and for future developers)
+- Update `docs/architecture.md` to reflect Phase 1 additions
+- Update `docs/decision_log.md` with any Phase 1 architectural decisions
+- Update `docs/todos.md` removing completed Phase 1 items, adding any new items surfaced during build
+
+**10. Testing and verification**
+
+- Add a test script that:
+  - Creates a test idea in Notion (Abby Personal Brain)
+  - Runs sync
+  - Verifies idea appears in Supabase
+  - Updates idea status in Supabase
+  - Runs sync (push direction)
+  - Verifies status change reflects in Notion
+- Add same script for Radicl tenant
+- Add a teardown script that removes test ideas after verification
+
+ACCEPTANCE CRITERIA (Phase 1 is done when):
+
+- [ ] Notion ↔ Supabase bidirectional sync works for both tenants (test scripts pass)
+- [ ] Sync runs every 15 minutes automatically
+- [ ] SyncLog table populated with sync activity
+- [ ] Idea Backlog view shows real synced data with all filters working
+- [ ] Idea detail view allows in-place editing
+- [ ] Status changes in dashboard propagate back to Notion
+- [ ] Manual idea entry form works end-to-end
+- [ ] Calendar view scaffolded with empty state
+- [ ] Approval Queue view scaffolded with empty state
+- [ ] Performance view scaffolded with placeholder cards
+- [ ] Dashboard home shows real summary data
+- [ ] Sync error handling logs to SyncLog
+- [ ] Dashboard health indicator reflects sync status
+- [ ] All Phase 1 docs created/updated
+- [ ] PHASE_1_COMPLETE.md report delivered
+
+OPERATING PRINCIPLES (carry these throughout):
+
+- **Tenant context drives everything.** Every query is tenant-scoped. Sync layer routes credentials per tenant.
+- **Sync conflicts logged, not silently resolved.** Last-write-wins is the rule, but log every conflict for review.
+- **Empty states matter.** Phase 1 has a lot of empty/placeholder views. Make them friendly and accurate about what's coming next phase.
+- **Manual fallback always exists.** Sync should be reliable but if it fails, manual sync trigger and manual idea entry let Abby keep working.
+- **Stop at acceptance criteria.** Do NOT roll into Phase 2 work (Studios). Studios are their own phase with their own scoping.
+
+QUESTIONS WELCOME. The Notion sync layer is the most architecturally consequential piece — if anything is unclear about the schema mapping, conflict handling, or trigger pattern, ask before building.
+
+---
+
+## What to do after Replit Agent finishes Phase 1
+
+1. Read `PHASE_1_COMPLETE.md` and verify acceptance criteria
+2. Run the test scripts manually to confirm bidirectional sync works
+3. Create 5-10 real ideas in each tenant's Notion Brain (manually, while Claude Project capture pattern isn't activated yet) to seed real data for the dashboard
+4. Verify ideas appear correctly in dashboard with all filters working
+5. Test status change propagation back to Notion
+6. Spend ~30 minutes using the dashboard naturally to surface UX issues — note any friction
+7. Confirm Voice File V2 work is done OR scheduled before Phase 2 (Studios depend on Voice File V2 for Abby Personal tenant outputs)
+8. Confirm Notion connector is set up on each Claude Project before Phase 2 (capture pattern activates as part of Phase 2 idea source ingestion)
+9. Come back here when Phase 1 is verified complete — we'll derive the Phase 2 prompt (core Studios + idea source ingestion)
+
+---
+
+## Notes on Phase 1 risk areas
+
+**Notion API rate limits.** Notion API has a rate limit of ~3 requests/second per integration. If you have 20+ ideas per tenant and run sync every 15 minutes, you're well within limits. But if Phase 2+ ideas grow to hundreds per tenant, batched queries become important. Build the sync layer with batching from day one — pull 100 records per request, paginate as needed.
+
+**Notion property type quirks.** Multi-select properties in Notion store as arrays of objects, not arrays of strings. Date properties store with timezone. Relation properties store as arrays of page IDs. The sync layer needs to handle these mappings carefully. Test with real data structures, not assumed shapes.
+
+**Webhook vs polling.** v2.1 PRD specs webhook for IG → LinkedIn mirror (Phase 4) but polling for Notion sync (Phase 1) is correct. Notion's webhook capabilities are more limited; polling every 15 minutes is the right choice for v1. Don't over-engineer.
+
+**Supabase RLS policies.** Phase 0 should have RLS policies enforcing tenant_id isolation on every table. Verify these still work correctly after Phase 1 adds new query patterns. Critical: the sync layer uses service_role key (bypasses RLS), but every dashboard query uses anon key (RLS enforced). Don't accidentally use service_role from the dashboard side.
+
+**Don't over-build empty states.** The Calendar, Approval Queue, and Performance views all have empty states because their data sources don't exist yet. Build them as scaffolds, not as fully styled production views. They'll get real attention when their data goes live in Phases 2-5.
+
+---
+
+**End of Phase 1 prompt.**

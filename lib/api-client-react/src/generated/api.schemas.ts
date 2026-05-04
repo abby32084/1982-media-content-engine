@@ -35,6 +35,8 @@ export interface Tenant {
   igMirrorConfig?: string | null;
   /** @nullable */
   claudeProjectLink?: string | null;
+  /** @nullable */
+  notionBrainDbId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -49,6 +51,7 @@ export interface UpdateTenantBody {
   slackBotTokenRef?: string;
   igMirrorConfig?: string;
   claudeProjectLink?: string;
+  notionBrainDbId?: string;
 }
 
 export interface UserTenantRole {
@@ -269,6 +272,61 @@ export interface Subscription {
   updatedAt: string;
 }
 
+export interface SyncLog {
+  id: number;
+  tenantId: number;
+  direction: string;
+  source: string;
+  status: string;
+  recordsProcessed: number;
+  errorsCount: number;
+  conflictCount: number;
+  /** @nullable */
+  errorDetails?: string | null;
+  /** @nullable */
+  conflictDetails?: string | null;
+  startedAt: string;
+  /** @nullable */
+  completedAt?: string | null;
+  createdAt: string;
+}
+
+export interface SyncStatus {
+  tenantId: number;
+  isConfigured: boolean;
+  /** @nullable */
+  lastSyncAt?: string | null;
+  /** @nullable */
+  lastSyncStatus?: string | null;
+  /** @nullable */
+  lastSyncDirection?: string | null;
+  lastSyncErrors: number;
+  lastSyncConflicts: number;
+  /** green | yellow | red */
+  syncHealth: string;
+}
+
+export type TriggerSyncBodyDirection =
+  (typeof TriggerSyncBodyDirection)[keyof typeof TriggerSyncBodyDirection];
+
+export const TriggerSyncBodyDirection = {
+  pull: "pull",
+  push: "push",
+} as const;
+
+export interface TriggerSyncBody {
+  tenantId: number;
+  direction: TriggerSyncBodyDirection;
+}
+
+export interface TriggerSyncResponse {
+  success: boolean;
+  recordsProcessed: number;
+  errorsCount: number;
+  conflictCount: number;
+  message: string;
+}
+
 export type DashboardSummaryTopIntentsItem = {
   intent: string;
   count: number;
@@ -281,6 +339,10 @@ export interface DashboardSummary {
   publishedThisMonth: number;
   activeStudios: number;
   topIntents: DashboardSummaryTopIntentsItem[];
+  syncHealth: string;
+  /** @nullable */
+  lastSyncAt?: string | null;
+  syncErrors: number;
 }
 
 export interface ActivityItem {
@@ -295,7 +357,19 @@ export type ListIdeasParams = {
   tenantId: number;
   status?: string;
   intent?: string;
+  audienceLane?: string;
+  sourceType?: string;
+  search?: string;
+  sort?: ListIdeasSort;
 };
+
+export type ListIdeasSort = (typeof ListIdeasSort)[keyof typeof ListIdeasSort];
+
+export const ListIdeasSort = {
+  newest: "newest",
+  oldest: "oldest",
+  priority: "priority",
+} as const;
 
 export type GetIdeasSummaryParams = {
   tenantId: number;
@@ -322,6 +396,15 @@ export type ListMirrorEventsParams = {
 
 export type GetDashboardSummaryParams = {
   tenantId: number;
+};
+
+export type GetSyncStatusParams = {
+  tenantId: number;
+};
+
+export type ListSyncLogsParams = {
+  tenantId: number;
+  limit?: number;
 };
 
 export type GetRecentActivityParams = {

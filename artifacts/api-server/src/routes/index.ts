@@ -8,6 +8,7 @@ import performanceRecordsRouter from "./performanceRecords";
 import mirrorEventsRouter from "./mirrorEvents";
 import subscriptionsRouter from "./subscriptions";
 import dashboardRouter from "./dashboard";
+import syncRouter from "./sync";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(performanceRecordsRouter);
 router.use(mirrorEventsRouter);
 router.use(subscriptionsRouter);
 router.use(dashboardRouter);
+router.use(syncRouter);
 
 export default router;

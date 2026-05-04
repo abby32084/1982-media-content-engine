@@ -1,6 +1,5 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { useListUserTenantRoles } from "@workspace/api-client-react";
-import { UserTenantRole } from "@workspace/api-client-react/src/generated/api.schemas";
+import { useListUserTenantRoles, type UserTenantRole } from "@workspace/api-client-react";
 
 interface TenantContextType {
   activeTenantId: number | null;

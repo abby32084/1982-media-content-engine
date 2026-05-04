@@ -27,6 +27,7 @@ import type {
   GetDashboardSummaryParams,
   GetIdeasSummaryParams,
   GetRecentActivityParams,
+  GetSyncStatusParams,
   HealthStatus,
   Idea,
   IdeasSummary,
@@ -35,11 +36,16 @@ import type {
   ListPendingApprovalParams,
   ListPerformanceRecordsParams,
   ListStudioOutputsParams,
+  ListSyncLogsParams,
   MirrorEvent,
   PerformanceRecord,
   StudioOutput,
   Subscription,
+  SyncLog,
+  SyncStatus,
   Tenant,
+  TriggerSyncBody,
+  TriggerSyncResponse,
   UpdateIdeaBody,
   UpdateStudioOutputBody,
   UpdateTenantBody,
@@ -1973,6 +1979,367 @@ export function useGetDashboardSummary<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetDashboardSummaryQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Manually trigger a Notion sync for a tenant
+ */
+export const getTriggerSyncUrl = () => {
+  return `/api/sync/trigger`;
+};
+
+export const triggerSync = async (
+  triggerSyncBody: TriggerSyncBody,
+  options?: RequestInit,
+): Promise<TriggerSyncResponse> => {
+  return customFetch<TriggerSyncResponse>(getTriggerSyncUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(triggerSyncBody),
+  });
+};
+
+export const getTriggerSyncMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof triggerSync>>,
+    TError,
+    { data: BodyType<TriggerSyncBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof triggerSync>>,
+  TError,
+  { data: BodyType<TriggerSyncBody> },
+  TContext
+> => {
+  const mutationKey = ["triggerSync"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof triggerSync>>,
+    { data: BodyType<TriggerSyncBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return triggerSync(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TriggerSyncMutationResult = NonNullable<
+  Awaited<ReturnType<typeof triggerSync>>
+>;
+export type TriggerSyncMutationBody = BodyType<TriggerSyncBody>;
+export type TriggerSyncMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Manually trigger a Notion sync for a tenant
+ */
+export const useTriggerSync = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof triggerSync>>,
+    TError,
+    { data: BodyType<TriggerSyncBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof triggerSync>>,
+  TError,
+  { data: BodyType<TriggerSyncBody> },
+  TContext
+> => {
+  return useMutation(getTriggerSyncMutationOptions(options));
+};
+
+/**
+ * @summary Get current sync status and last sync info for a tenant
+ */
+export const getGetSyncStatusUrl = (params: GetSyncStatusParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/sync/status?${stringifiedParams}`
+    : `/api/sync/status`;
+};
+
+export const getSyncStatus = async (
+  params: GetSyncStatusParams,
+  options?: RequestInit,
+): Promise<SyncStatus> => {
+  return customFetch<SyncStatus>(getGetSyncStatusUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSyncStatusQueryKey = (params?: GetSyncStatusParams) => {
+  return [`/api/sync/status`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetSyncStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSyncStatus>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetSyncStatusParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSyncStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSyncStatusQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSyncStatus>>> = ({
+    signal,
+  }) => getSyncStatus(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSyncStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSyncStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSyncStatus>>
+>;
+export type GetSyncStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get current sync status and last sync info for a tenant
+ */
+
+export function useGetSyncStatus<
+  TData = Awaited<ReturnType<typeof getSyncStatus>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetSyncStatusParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSyncStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSyncStatusQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List recent sync logs for a tenant
+ */
+export const getListSyncLogsUrl = (params: ListSyncLogsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/sync/logs?${stringifiedParams}`
+    : `/api/sync/logs`;
+};
+
+export const listSyncLogs = async (
+  params: ListSyncLogsParams,
+  options?: RequestInit,
+): Promise<SyncLog[]> => {
+  return customFetch<SyncLog[]>(getListSyncLogsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListSyncLogsQueryKey = (params?: ListSyncLogsParams) => {
+  return [`/api/sync/logs`, ...(params ? [params] : [])] as const;
+};
+
+export const getListSyncLogsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSyncLogs>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListSyncLogsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSyncLogs>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSyncLogsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSyncLogs>>> = ({
+    signal,
+  }) => listSyncLogs(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSyncLogs>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSyncLogsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSyncLogs>>
+>;
+export type ListSyncLogsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List recent sync logs for a tenant
+ */
+
+export function useListSyncLogs<
+  TData = Awaited<ReturnType<typeof listSyncLogs>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListSyncLogsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSyncLogs>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSyncLogsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get a specific sync log by ID
+ */
+export const getGetSyncLogUrl = (id: number) => {
+  return `/api/sync/logs/${id}`;
+};
+
+export const getSyncLog = async (
+  id: number,
+  options?: RequestInit,
+): Promise<SyncLog> => {
+  return customFetch<SyncLog>(getGetSyncLogUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSyncLogQueryKey = (id: number) => {
+  return [`/api/sync/logs/${id}`] as const;
+};
+
+export const getGetSyncLogQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSyncLog>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSyncLog>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSyncLogQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSyncLog>>> = ({
+    signal,
+  }) => getSyncLog(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSyncLog>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSyncLogQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSyncLog>>
+>;
+export type GetSyncLogQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a specific sync log by ID
+ */
+
+export function useGetSyncLog<
+  TData = Awaited<ReturnType<typeof getSyncLog>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSyncLog>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSyncLogQueryOptions(id, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
