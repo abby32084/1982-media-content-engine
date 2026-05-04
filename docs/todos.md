@@ -17,7 +17,7 @@
   ```
 
 - [ ] **Populate voice files** — Fill in placeholder sections in:
-  - `tenants/abby_personal/voice_file_v2.md`
+  - `tenants/abby_personal/voice_file_v3.md`
   - `tenants/abby_personal/voice_file_radicl_promotional.md`
   - `tenants/radicl/voice_file.md`
 

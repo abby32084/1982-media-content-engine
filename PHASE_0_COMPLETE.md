@@ -65,7 +65,7 @@
 ### Tenant Configuration
 - [x] `tenants/abby_personal/config.yaml`
 - [x] `tenants/abby_personal/active_studios.yaml`
-- [x] `tenants/abby_personal/voice_file_v2.md` (placeholder — needs Abby content)
+- [x] `tenants/abby_personal/voice_file_v3.md` (V3 — May 2026, self-contained studio reference)
 - [x] `tenants/abby_personal/voice_file_radicl_promotional.md` (placeholder)
 - [x] `tenants/abby_personal/product_ladder.md` (placeholder)
 - [x] `tenants/abby_personal/audience_lanes.md`
