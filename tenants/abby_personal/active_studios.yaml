@@ -1,0 +1,30 @@
+studios:
+  - id: linkedin_post
+    name: "LinkedIn Post Studio"
+    status: active
+    description: "Transforms raw ideas into polished LinkedIn posts in Abby's voice"
+    phase: 1
+
+  - id: newsletter
+    name: "Newsletter Studio"
+    status: active
+    description: "Weekly newsletter for operators and AI practitioners"
+    phase: 1
+
+  - id: podcast_outline
+    name: "Podcast Outline Studio"
+    status: planned
+    description: "Structures conversation outlines from idea seeds"
+    phase: 2
+
+  - id: thought_leadership
+    name: "Thought Leadership Studio"
+    status: planned
+    description: "Long-form articles and opinion pieces"
+    phase: 2
+
+  - id: long_form_article
+    name: "Long Form Article Studio"
+    status: planned
+    description: "Deep-dive articles for LinkedIn and owned media"
+    phase: 3

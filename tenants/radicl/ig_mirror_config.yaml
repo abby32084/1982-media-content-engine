@@ -1,0 +1,24 @@
+ig_mirror:
+  source_account_id: "PLACEHOLDER_IG_ACCOUNT_ID"
+  destination_platform: linkedin
+  destination_page_id: "PLACEHOLDER_LINKEDIN_PAGE_ID"
+  
+  default_mode: mirror_default
+  
+  transformation_rules:
+    - strip_hashtags: true
+    - adapt_cta_for_platform: true
+    - add_ceo_voice_layer: true
+    - max_length_linkedin: 3000
+  
+  webhook_config:
+    endpoint: "PLACEHOLDER_WEBHOOK_URL"
+    secret: "PLACEHOLDER_WEBHOOK_SECRET"
+    events:
+      - post_published
+      - story_published
+  
+  override_defaults:
+    skip_carousel_posts: false
+    skip_video_posts: false
+    manual_review_required: true

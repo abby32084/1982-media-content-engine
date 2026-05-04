@@ -1,0 +1,218 @@
+# Phase 0 — Replit Agent Build Prompt
+
+**Project:** 1982 Media Content Engine
+**Phase:** 0 — Foundation
+**Estimated time:** ~8 hours of Abby's time across Weeks 1–2
+**Reference doc:** PRD.md v2.1 (canonical reference, lives in repo root)
+
+---
+
+## How to use this prompt
+
+Drop the section between the `---` markers below directly into Replit Agent as your kickoff prompt for Phase 0. Agent has context limits — this prompt is sized to stay focused (under 1,500 words) while referencing the full PRD for surrounding context when Agent needs it.
+
+After Agent confirms understanding and asks any clarifying questions, give green light to scaffold. Stop point is at the end of Phase 0 deliverables — do NOT let Agent roll into Phase 1 work without a deliberate go-ahead from you.
+
+---
+
+## THE PROMPT (paste this into Replit Agent)
+
+---
+
+PROJECT: 1982 Media Content Engine
+
+You are building the foundational scaffold for a multi-tenant content operations platform owned by 1982 Media LLC. Initial tenants are Abby Buchmiller's personal brand and Radicl. The full architectural reference is in PRD.md (which I'll add to the repo as part of this phase). For now, work from this prompt.
+
+PHASE: 0 — Foundation
+
+CONTEXT:
+Nothing exists yet. This is greenfield. The build runs Replit-first with productization-ready architecture from day one. Six layers conceptually (Idea Sources → Brain → Studios → Review → Distribution → Feedback), but Phase 0 only scaffolds the foundation — no engine modules built yet. Phase 0 establishes the repo structure, database, auth, dashboard shell, and core data model. Engine modules come in later phases.
+
+YOUR TASKS FOR PHASE 0:
+
+**1. Repo and project setup**
+- Initialize a Next.js 14+ project with TypeScript, Tailwind CSS, and App Router
+- Configure for Replit hosting with custom domain support
+- Set up GitHub integration (private repo, owned by 1982 Media)
+- Create `.env.example` with placeholders for: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, NOTION_API_KEY_ABBY_PERSONAL, NOTION_API_KEY_RADICL, SLACK_BOT_TOKEN_PERSONAL, SLACK_BOT_TOKEN_RADICL, NEXT_PUBLIC_APP_URL
+- Add `.gitignore` covering `.env.local`, `node_modules`, `.next`, Replit-specific files
+
+**2. Folder structure**
+Scaffold this structure (empty placeholder files where modules don't exist yet):
+
+```
+/
+├── README.md
+├── PRD.md (I'll provide content)
+├── visual_walkthrough.md (I'll provide content)
+├── .env.example
+├── .gitignore
+├── docs/
+│   ├── architecture.md
+│   ├── decision_log.md
+│   ├── todos.md
+│   ├── data_model.md
+│   ├── voice_files/
+│   ├── replit_phase_prompts/
+│   └── v2_tooling_candidates.md
+├── tenants/
+│   ├── abby_personal/
+│   │   ├── config.yaml
+│   │   ├── voice_file_v2.md (placeholder)
+│   │   ├── voice_file_radicl_promotional.md (placeholder)
+│   │   ├── product_ladder.md
+│   │   ├── audience_lanes.md
+│   │   ├── active_studios.yaml
+│   │   ├── claude_project_link.md
+│   │   └── source_configs/
+│   └── radicl/
+│       ├── config.yaml
+│       ├── voice_file.md
+│       ├── product_ladder.md
+│       ├── audience_lanes.md
+│       ├── active_studios.yaml
+│       ├── claude_project_link.md
+│       ├── ig_mirror_config.yaml
+│       └── source_configs/
+├── knowledge_vault/
+│   ├── operator_story_beats.md (placeholder)
+│   ├── trades_operator_ip.md (placeholder)
+│   ├── radicl_ai_transformation.md (placeholder)
+│   └── podcast_transcripts/
+├── studios/ (placeholder folders for 8 Studios — empty for Phase 0)
+├── engine/ (placeholder folders — empty for Phase 0)
+├── dashboard/
+│   ├── app/
+│   ├── components/
+│   ├── lib/
+│   └── api/
+├── integrations/ (placeholder folders — empty for Phase 0)
+├── scripts/
+└── .github/workflows/
+```
+
+**3. Supabase database setup**
+- Connect to Supabase (project will be created by user before this step — assume connection details in .env)
+- Create migration files for the v2.1 data model:
+  - `Tenant` table
+  - `User` table (auth-ready)
+  - `UserTenantRole` table (multi-user-ready)
+  - `Idea` table (with `tenant_id`, `intent`, `intent_tags`, `format_hints`, `status`, all fields per PRD Section 5.3)
+  - `StudioOutput` table (per PRD Section 5.4)
+  - `PerformanceRecord` table (per PRD Section 5.5)
+  - `MirrorEvent` table (per PRD Section 5.6)
+  - `Subscription` table (productization-ready hooks per PRD Section 5.7)
+- Set up Row Level Security (RLS) policies enforcing tenant isolation on every query
+- Seed two Tenant records: `abby_personal` and `radicl`
+- Seed one User record (Abby) with two UserTenantRole rows (owner of both tenants)
+- Seed two Subscription records (one per tenant, status=active, no Stripe IDs)
+
+**4. Auth setup**
+- Implement Supabase Auth with email/password
+- Build login page, logout flow, session management
+- Build protected route middleware (redirect to login if no session)
+- Build user context provider that loads UserTenantRole records on login and exposes tenant access to the app
+- Build tenant switcher UI component (dropdown in header showing accessible tenants)
+
+**5. Dashboard shell (no real data yet — just the chrome)**
+Build the navigation skeleton with these views accessible:
+- Dashboard home (placeholder — will populate in Phase 1)
+- Calendar view (placeholder)
+- Idea Backlog view (placeholder)
+- Approval Queue view (placeholder)
+- Studio Runner view (placeholder)
+- Performance view (placeholder)
+- Settings view (functional — tenant configuration UI)
+
+The header includes: app name "1982 Media Content Engine", current tenant indicator with switcher, user menu (logout), notification bell (placeholder, no notifications yet).
+
+The Settings view should actually work for Phase 0 — let user view and edit tenant config (config.yaml contents), update voice file references, manage source configs.
+
+**6. Notion integration foundation**
+- Install the Notion SDK (`@notionhq/client`)
+- Create `lib/notion.ts` with a tenant-aware client factory: `getNotionClient(tenantId)` returns a Notion client authenticated with the appropriate per-tenant credentials from environment variables
+- DO NOT build the sync layer yet (that's Phase 1) — just the foundation client
+
+**7. PRD and walkthrough integration**
+- Add PRD.md to repo root (I'll provide content separately — for now just create the file with a placeholder noting it gets populated next)
+- Add visual_walkthrough.md to repo root (same — placeholder for now)
+- Add `docs/architecture.md` summarizing the six-layer architecture with a link to PRD.md
+- Add `docs/decision_log.md` seeded with the 45 decision log entries from PRD v2.1 Section 12
+- Add `docs/todos.md` seeded with the human TODO list from PRD v2.1 Section 13
+- Add `docs/data_model.md` with the full schema spec from PRD Section 5
+
+**8. Tenant config files**
+For each tenant directory, populate the config files with structured starter content:
+- `config.yaml` includes: tenant slug, display name, default audience lanes (lookup), active studios list, channels list, posting cadence rules
+- `active_studios.yaml` lists which Studios are active for this tenant per PRD Section 6
+- `claude_project_link.md` contains placeholder for the Claude Project URL and setup notes for Notion connector configuration
+- `ig_mirror_config.yaml` (Radicl only) contains: source IG account ID placeholder, destination LinkedIn page ID placeholder, override default mode (`mirror_default`), webhook configuration placeholder
+
+**9. Voice file placeholders**
+Create the voice file markdown files as placeholders with section headers ready for content:
+- `tenants/abby_personal/voice_file_v2.md` — Voice File V2 for personal brand (operator/AI mentor positioning)
+- `tenants/abby_personal/voice_file_radicl_promotional.md` — Voice for `intent: radicl_promotional` LinkedIn content (CEO talking about Radicl, current existing voice)
+- `tenants/radicl/voice_file.md` — Radicl B2B brand voice
+
+Each file has section headers: Tone Markers, Banned Phrases (seeded with "nobody talks about" and variants), Story Beats Accessible, Story Beats Subordinated, Audience Lane Adaptations, Sample Phrasing.
+
+**10. Health check and deploy**
+- Add a `/api/health` endpoint returning `{ status: 'ok', tenant_count: 2, schema_version: 'v2.1' }` (queries database to confirm tables exist)
+- Deploy to Replit
+- Verify custom domain works
+- Verify auth flow works end-to-end (signup or seed Abby's account, login, logout)
+- Verify tenant switcher works (can switch between abby_personal and radicl in UI)
+- Verify Settings view loads and saves tenant config
+
+**11. Documentation handoff**
+Create a `PHASE_0_COMPLETE.md` file in `docs/` that:
+- Lists what was built
+- Lists what was NOT built (engine modules, Studio integration, Notion sync, etc. — that's Phase 1+)
+- Lists any blockers encountered
+- Lists any decisions made during build that diverged from the prompt (with rationale)
+- Lists what Abby needs to do before Phase 1 can begin
+
+ACCEPTANCE CRITERIA (Phase 0 is done when):
+- [ ] Repo initialized, scaffolded, and pushed to GitHub
+- [ ] Supabase database has all 7 v2.1 tables with RLS policies
+- [ ] Two tenants and one user (Abby) seeded
+- [ ] Auth flow works: signup/login/logout/protected routes
+- [ ] Dashboard shell deployed to Replit with custom domain
+- [ ] Tenant switcher works in UI
+- [ ] Settings view loads and saves tenant config
+- [ ] Health check endpoint returns 200 OK
+- [ ] All Phase 0 docs created (PRD reference, decision log, todos, data model, architecture summary)
+- [ ] Voice file placeholders created
+- [ ] PHASE_0_COMPLETE.md report delivered to Abby
+
+OPERATING PRINCIPLES (carry these throughout the build):
+- **Tenant context drives everything.** Every database query is tenant-scoped via RLS. Every UI view shows current tenant clearly.
+- **Productization-ready architecture.** No hardcoded brand assumptions. All brand-specific values come from tenant config files. User and Subscription models exist from day one even though only one user (Abby) is seeded.
+- **Failures route to Slack.** When integrations are added in later phases, errors should alert via Slack. For Phase 0, log errors to Replit console and surface in dashboard health view.
+- **Operator-first communication preferred.** Direct, plain-language commits and code comments. No consultant framing.
+- **Stop at acceptance criteria.** Do NOT roll into Phase 1 work (Notion sync, Studio runners, etc.) without explicit go-ahead from Abby.
+
+QUESTIONS WELCOME. If anything is ambiguous in this prompt or in PRD references, ask before building. Better to clarify than rebuild.
+
+---
+
+## What to do after Replit Agent finishes Phase 0
+
+1. Read the `PHASE_0_COMPLETE.md` report carefully
+2. Verify each acceptance criterion checks out (login works, tenant switcher works, Settings saves, etc.)
+3. Populate the voice file placeholders with actual voice content (Voice File V2 work that's been on your TODO list — this is the moment to do it)
+4. Set up the Notion connector on each Claude Project (personal + Radicl) per the TODO list — this enables the capture pattern that lands in Phase 2
+5. Update the Claude Project training to ask "should I add this to your idea database?" at convergence moments
+6. Come back here when Phase 0 is verified complete and we'll derive the Phase 1 prompt (dashboard scaffold + tenant data layer)
+
+---
+
+## Notes on this prompt's design
+
+This prompt is intentionally task-focused and acceptance-criteria-driven because Replit Agent works best when the boundaries of the work are explicit. It references PRD.md for architectural context but doesn't repeat the architecture in detail — Agent can read PRD.md when it needs the surrounding context.
+
+The "stop after acceptance criteria" instruction is critical. Replit Agent will sometimes try to be helpful and continue building beyond the prompt's scope. Phase 0 is foundation only — Phase 1 work (Notion sync, dashboard view population, idea backlog filtering, etc.) needs deliberate gate-clearance from you.
+
+If Agent gets stuck or asks questions, the answer is usually in PRD.md. If it's not, come back here and we'll figure it out together.
+
+**End of Phase 0 prompt.**

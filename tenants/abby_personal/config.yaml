@@ -1,0 +1,32 @@
+tenant_slug: abby_personal
+display_name: "Abby Buchmiller (Personal Brand)"
+description: "Operator/AI mentor positioning — thought leader for founders and operators navigating AI transformation"
+
+channels:
+  - linkedin
+  - newsletter
+  - podcast
+
+posting_cadence:
+  linkedin: "3x per week (Mon/Wed/Fri)"
+  newsletter: "1x per week (Thursday)"
+  podcast: "biweekly"
+
+active_studios:
+  - linkedin_post
+  - newsletter
+  - podcast_outline
+  - thought_leadership
+  - long_form_article
+
+audience_lanes:
+  - operators
+  - ai_practitioners
+  - builders
+  - executives
+
+default_intent: personal_brand
+
+notion_api_key_ref: NOTION_API_KEY_ABBY_PERSONAL
+slack_bot_token_ref: SLACK_BOT_TOKEN_PERSONAL
+claude_project_url: "PLACEHOLDER — set after Claude Project creation"

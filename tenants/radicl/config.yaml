@@ -1,0 +1,30 @@
+tenant_slug: radicl
+display_name: "Radicl"
+description: "B2B SaaS platform for trade businesses — AI-powered operations, estimating, and job costing"
+
+channels:
+  - linkedin
+  - instagram
+  - twitter
+
+posting_cadence:
+  linkedin: "5x per week (Mon-Fri)"
+  instagram: "3x per week (Tue/Thu/Sat)"
+  twitter: "daily"
+
+active_studios:
+  - linkedin_post
+  - ig_caption
+  - short_form_video
+  - twitter_thread
+
+audience_lanes:
+  - smb_owners
+  - trade_operators
+  - ai_curious_business_owners
+
+default_intent: radicl_promotional
+
+notion_api_key_ref: NOTION_API_KEY_RADICL
+slack_bot_token_ref: SLACK_BOT_TOKEN_RADICL
+claude_project_url: "PLACEHOLDER — set after Claude Project creation"

@@ -1,0 +1,31 @@
+studios:
+  - id: linkedin_post
+    name: "LinkedIn Post Studio"
+    status: active
+    description: "B2B LinkedIn posts in Radicl brand voice"
+    phase: 1
+
+  - id: ig_caption
+    name: "Instagram Caption Studio"
+    status: active
+    description: "IG captions for mirror and original content"
+    phase: 1
+
+  - id: ig_mirror
+    name: "IG Mirror Engine"
+    status: active
+    description: "Transforms IG posts for LinkedIn distribution (with CEO voice layer)"
+    phase: 1
+    config: ig_mirror_config.yaml
+
+  - id: short_form_video
+    name: "Short Form Video Studio"
+    status: planned
+    description: "Scripts for Reels and LinkedIn video"
+    phase: 2
+
+  - id: twitter_thread
+    name: "Twitter Thread Studio"
+    status: planned
+    description: "Threads for product and founder content"
+    phase: 3

@@ -3,20 +3,37 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: 1982 Media Content Engine API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: tenants
+    description: Tenant management
+  - name: user-tenant-roles
+    description: User-tenant access control
+  - name: ideas
+    description: Idea backlog management
+  - name: studio-outputs
+    description: Studio output records
+  - name: performance-records
+    description: Content performance tracking
+  - name: mirror-events
+    description: IG mirror event log
+  - name: subscriptions
+    description: Subscription management
+  - name: dashboard
+    description: Dashboard summaries
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
+      description: Returns server health status with table count
       responses:
         "200":
           description: Healthy
@@ -24,6 +41,495 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /tenants:
+    get:
+      operationId: listTenants
+      tags: [tenants]
+      summary: List all tenants accessible to the current user
+      responses:
+        "200":
+          description: List of tenants
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Tenant"
+
+  /tenants/{id}:
+    get:
+      operationId: getTenant
+      tags: [tenants]
+      summary: Get a tenant by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Tenant found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateTenant
+      tags: [tenants]
+      summary: Update a tenant (settings, config)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTenantBody"
+      responses:
+        "200":
+          description: Updated tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /user-tenant-roles:
+    get:
+      operationId: listUserTenantRoles
+      tags: [user-tenant-roles]
+      summary: Get all tenant roles for the current authenticated user
+      responses:
+        "200":
+          description: List of user-tenant roles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserTenantRole"
+
+  /ideas:
+    get:
+      operationId: listIdeas
+      tags: [ideas]
+      summary: List ideas for a tenant
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: intent
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of ideas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Idea"
+    post:
+      operationId: createIdea
+      tags: [ideas]
+      summary: Create a new idea
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIdeaBody"
+      responses:
+        "201":
+          description: Created idea
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Idea"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /ideas/summary:
+    get:
+      operationId: getIdeasSummary
+      tags: [ideas]
+      summary: Get idea counts grouped by status and intent for a tenant
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Idea summary statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdeasSummary"
+
+  /ideas/{id}:
+    get:
+      operationId: getIdea
+      tags: [ideas]
+      summary: Get a single idea by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Idea found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Idea"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateIdea
+      tags: [ideas]
+      summary: Update an idea
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIdeaBody"
+      responses:
+        "200":
+          description: Updated idea
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Idea"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteIdea
+      tags: [ideas]
+      summary: Delete an idea
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /studio-outputs:
+    get:
+      operationId: listStudioOutputs
+      tags: [studio-outputs]
+      summary: List studio outputs for a tenant
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: studioType
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of studio outputs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StudioOutput"
+    post:
+      operationId: createStudioOutput
+      tags: [studio-outputs]
+      summary: Create a studio output record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStudioOutputBody"
+      responses:
+        "201":
+          description: Created studio output
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudioOutput"
+
+  /studio-outputs/{id}:
+    get:
+      operationId: getStudioOutput
+      tags: [studio-outputs]
+      summary: Get a studio output by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Studio output found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudioOutput"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateStudioOutput
+      tags: [studio-outputs]
+      summary: Update a studio output (status, content, approval)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStudioOutputBody"
+      responses:
+        "200":
+          description: Updated studio output
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudioOutput"
+
+  /studio-outputs/pending-approval:
+    get:
+      operationId: listPendingApproval
+      tags: [studio-outputs]
+      summary: List studio outputs pending approval for a tenant
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Pending approval outputs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StudioOutput"
+
+  /performance-records:
+    get:
+      operationId: listPerformanceRecords
+      tags: [performance-records]
+      summary: List performance records for a tenant
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: channel
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of performance records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PerformanceRecord"
+    post:
+      operationId: createPerformanceRecord
+      tags: [performance-records]
+      summary: Log a performance record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePerformanceRecordBody"
+      responses:
+        "201":
+          description: Created performance record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceRecord"
+
+  /mirror-events:
+    get:
+      operationId: listMirrorEvents
+      tags: [mirror-events]
+      summary: List IG mirror events for a tenant
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of mirror events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MirrorEvent"
+    post:
+      operationId: createMirrorEvent
+      tags: [mirror-events]
+      summary: Log a mirror event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMirrorEventBody"
+      responses:
+        "201":
+          description: Created mirror event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MirrorEvent"
+
+  /subscriptions:
+    get:
+      operationId: listSubscriptions
+      tags: [subscriptions]
+      summary: List subscriptions for the current user's tenants
+      responses:
+        "200":
+          description: List of subscriptions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Subscription"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get high-level dashboard summary for a tenant
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Get recent activity feed for a tenant
+      parameters:
+        - name: tenantId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Recent activity items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +537,519 @@ components:
       properties:
         status:
           type: string
+        tenantCount:
+          type: integer
+        schemaVersion:
+          type: string
       required:
         - status
+        - tenantCount
+        - schemaVersion
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Tenant:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        displayName:
+          type: string
+        channels:
+          type: ["string", "null"]
+        postingCadence:
+          type: ["string", "null"]
+        activeStudios:
+          type: ["string", "null"]
+        audienceLanes:
+          type: ["string", "null"]
+        notionApiKeyRef:
+          type: ["string", "null"]
+        slackBotTokenRef:
+          type: ["string", "null"]
+        igMirrorConfig:
+          type: ["string", "null"]
+        claudeProjectLink:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - slug
+        - displayName
+        - createdAt
+        - updatedAt
+
+    UpdateTenantBody:
+      type: object
+      properties:
+        displayName:
+          type: string
+        channels:
+          type: string
+        postingCadence:
+          type: string
+        activeStudios:
+          type: string
+        audienceLanes:
+          type: string
+        notionApiKeyRef:
+          type: string
+        slackBotTokenRef:
+          type: string
+        igMirrorConfig:
+          type: string
+        claudeProjectLink:
+          type: string
+
+    UserTenantRole:
+      type: object
+      properties:
+        id:
+          type: integer
+        clerkUserId:
+          type: string
+        tenantId:
+          type: integer
+        role:
+          type: string
+        tenantSlug:
+          type: string
+        tenantDisplayName:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - clerkUserId
+        - tenantId
+        - role
+        - tenantSlug
+        - tenantDisplayName
+        - createdAt
+
+    Idea:
+      type: object
+      properties:
+        id:
+          type: integer
+        tenantId:
+          type: integer
+        title:
+          type: string
+        rawCapture:
+          type: ["string", "null"]
+        intent:
+          type: ["string", "null"]
+        intentTags:
+          type: ["string", "null"]
+        formatHints:
+          type: ["string", "null"]
+        audienceLane:
+          type: ["string", "null"]
+        status:
+          type: string
+        sourceType:
+          type: ["string", "null"]
+        notionPageId:
+          type: ["string", "null"]
+        priority:
+          type: ["integer", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - tenantId
+        - title
+        - status
+        - createdAt
+        - updatedAt
+
+    CreateIdeaBody:
+      type: object
+      properties:
+        tenantId:
+          type: integer
+        title:
+          type: string
+        rawCapture:
+          type: string
+        intent:
+          type: string
+        intentTags:
+          type: string
+        formatHints:
+          type: string
+        audienceLane:
+          type: string
+        status:
+          type: string
+        sourceType:
+          type: string
+        notionPageId:
+          type: string
+        priority:
+          type: integer
+        notes:
+          type: string
+      required:
+        - tenantId
+        - title
+
+    UpdateIdeaBody:
+      type: object
+      properties:
+        title:
+          type: string
+        rawCapture:
+          type: string
+        intent:
+          type: string
+        intentTags:
+          type: string
+        formatHints:
+          type: string
+        audienceLane:
+          type: string
+        status:
+          type: string
+        sourceType:
+          type: string
+        notionPageId:
+          type: string
+        priority:
+          type: integer
+        notes:
+          type: string
+
+    IdeasSummary:
+      type: object
+      properties:
+        total:
+          type: integer
+        byStatus:
+          type: object
+          additionalProperties:
+            type: integer
+        byIntent:
+          type: object
+          additionalProperties:
+            type: integer
+        recentCount:
+          type: integer
+      required:
+        - total
+        - byStatus
+        - byIntent
+        - recentCount
+
+    StudioOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        tenantId:
+          type: integer
+        ideaId:
+          type: ["integer", "null"]
+        studioType:
+          type: string
+        status:
+          type: string
+        draftContent:
+          type: ["string", "null"]
+        finalContent:
+          type: ["string", "null"]
+        channel:
+          type: ["string", "null"]
+        scheduledAt:
+          type: ["string", "null"]
+        publishedAt:
+          type: ["string", "null"]
+        reviewNotes:
+          type: ["string", "null"]
+        approvedAt:
+          type: ["string", "null"]
+        approvedBy:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - tenantId
+        - studioType
+        - status
+        - createdAt
+        - updatedAt
+
+    CreateStudioOutputBody:
+      type: object
+      properties:
+        tenantId:
+          type: integer
+        ideaId:
+          type: integer
+        studioType:
+          type: string
+        status:
+          type: string
+        draftContent:
+          type: string
+        channel:
+          type: string
+        scheduledAt:
+          type: string
+        reviewNotes:
+          type: string
+      required:
+        - tenantId
+        - studioType
+
+    UpdateStudioOutputBody:
+      type: object
+      properties:
+        status:
+          type: string
+        draftContent:
+          type: string
+        finalContent:
+          type: string
+        channel:
+          type: string
+        scheduledAt:
+          type: string
+        publishedAt:
+          type: string
+        reviewNotes:
+          type: string
+        approvedAt:
+          type: string
+        approvedBy:
+          type: string
+
+    PerformanceRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        tenantId:
+          type: integer
+        studioOutputId:
+          type: ["integer", "null"]
+        channel:
+          type: string
+        postUrl:
+          type: ["string", "null"]
+        publishedAt:
+          type: ["string", "null"]
+        impressions:
+          type: ["integer", "null"]
+        engagements:
+          type: ["integer", "null"]
+        clicks:
+          type: ["integer", "null"]
+        saves:
+          type: ["integer", "null"]
+        shares:
+          type: ["integer", "null"]
+        comments:
+          type: ["integer", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - tenantId
+        - channel
+        - createdAt
+
+    CreatePerformanceRecordBody:
+      type: object
+      properties:
+        tenantId:
+          type: integer
+        studioOutputId:
+          type: integer
+        channel:
+          type: string
+        postUrl:
+          type: string
+        publishedAt:
+          type: string
+        impressions:
+          type: integer
+        engagements:
+          type: integer
+        clicks:
+          type: integer
+        saves:
+          type: integer
+        shares:
+          type: integer
+        comments:
+          type: integer
+        notes:
+          type: string
+      required:
+        - tenantId
+        - channel
+
+    MirrorEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+        tenantId:
+          type: integer
+        sourcePostId:
+          type: ["string", "null"]
+        sourcePlatform:
+          type: string
+        destinationPlatform:
+          type: string
+        status:
+          type: string
+        transformationType:
+          type: ["string", "null"]
+        originalContent:
+          type: ["string", "null"]
+        transformedContent:
+          type: ["string", "null"]
+        errorMessage:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - tenantId
+        - sourcePlatform
+        - destinationPlatform
+        - status
+        - createdAt
+
+    CreateMirrorEventBody:
+      type: object
+      properties:
+        tenantId:
+          type: integer
+        sourcePostId:
+          type: string
+        sourcePlatform:
+          type: string
+        destinationPlatform:
+          type: string
+        status:
+          type: string
+        transformationType:
+          type: string
+        originalContent:
+          type: string
+        transformedContent:
+          type: string
+        errorMessage:
+          type: string
+      required:
+        - tenantId
+        - sourcePlatform
+        - destinationPlatform
+        - status
+
+    Subscription:
+      type: object
+      properties:
+        id:
+          type: integer
+        tenantId:
+          type: integer
+        status:
+          type: string
+        plan:
+          type: ["string", "null"]
+        stripeCustomerId:
+          type: ["string", "null"]
+        stripeSubscriptionId:
+          type: ["string", "null"]
+        currentPeriodStart:
+          type: ["string", "null"]
+        currentPeriodEnd:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - tenantId
+        - status
+        - createdAt
+        - updatedAt
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalIdeas:
+          type: integer
+        ideasThisWeek:
+          type: integer
+        pendingApproval:
+          type: integer
+        publishedThisMonth:
+          type: integer
+        activeStudios:
+          type: integer
+        topIntents:
+          type: array
+          items:
+            type: object
+            properties:
+              intent:
+                type: string
+              count:
+                type: integer
+            required:
+              - intent
+              - count
+      required:
+        - totalIdeas
+        - ideasThisWeek
+        - pendingApproval
+        - publishedThisMonth
+        - activeStudios
+        - topIntents
+
+    ActivityItem:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        description:
+          type: string
+        tenantSlug:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - type
+        - description
+        - tenantSlug
+        - createdAt
